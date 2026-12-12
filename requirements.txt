@@ -21,3 +21,4 @@ six
 lmdb
 einops
 gdown
+ultralytics
