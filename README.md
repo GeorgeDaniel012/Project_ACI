@@ -31,6 +31,19 @@ Note that the `-g | -m` represents the type of blur used and is an optional argu
 
 Note that the `alteration_param` is optional. It represents either the number of kernels used or the angle of motion. `length` is the argument used for the motion length.
 
+# Selective blur / deblur (Milestone 3)
+Segments the image into objects (YOLOv8-seg) and applies blur or deblur only on the selected region:
+```
+python .\segment_demo.py [image_path] [--action deblur|blur|bg-blur] [--model dgan|nafnet|restormer]
+                         [--click X Y] [--padding 16] [--feather 0] [--ksize 31] [--out result.png]
+```
+- Without `--click`, a window opens and you click the object you want to process.
+- `bg-blur` keeps all detected objects sharp and blurs the background (bokeh).
+- `--padding` is the context (px) added around the object before running the model; `--feather` blends the mask border.
+- The YOLO weights (`yolov8n-seg.pt`) are downloaded automatically into `weights/` on first use.
+
+Modules: `segmenter.py` (segmentation, `Segment`, `pick_at`), `roi.py` (crop / paste / feathered alpha), `selective.py` (apply blur or deblur on a region, lazy model loading).
+
 # Disclaimers
 The models recommended for use have been pretrained on the GoPro dataset. However, they can be replaced by other models.
 
