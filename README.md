@@ -51,24 +51,30 @@ python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafn
 # 2. Interactive Selective Blur (click the object you want to blur)
 python .\segment_demo.py images/bus.jpg --action blur --ksize 41 --feather 8
 
-# 3. Automatic Background Blur / Bokeh (keeps all detected objects sharp, blurs background)
-python .\segment_demo.py images/bus.jpg --action bg-blur --ksize 41 --feather 8
+# 3. Multi-object Selective Deblur / Blur (left-click multiple objects, then press Enter)
+python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --multi --feather 6
+python .\segment_demo.py images/bus.jpg --action blur --multi --ksize 41 --feather 8
 
-# 4. Choose a different deblur model (dgan = fastest, nafnet = balanced, restormer = highest quality)
+# 4. Automatic Background Blur / Bokeh (keeps all detected objects sharp, or add --multi to pick which objects stay sharp)
+python .\segment_demo.py images/bus.jpg --action bg-blur --ksize 41 --feather 8
+python .\segment_demo.py images/bus.jpg --action bg-blur --multi --ksize 41 --feather 8
+
+# 5. Choose a different deblur model (dgan = fastest, nafnet = balanced, restormer = highest quality)
 python .\segment_demo.py images/bus_motion_blur.png --action deblur --model dgan --feather 6
 python .\segment_demo.py images/bus_motion_blur.png --action deblur --model restormer --feather 6
 
-# 5. Headless / Scripted run (skip GUI click and save output directly to file)
-python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --click 150 600 --padding 16 --feather 6 --no-show --out segmentation_outputs/custom_result.png
+# 6. Headless / Scripted run (single or multiple --click flags, save output directly)
+python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --click 150 600 --click 280 600 --padding 16 --feather 6 --no-show --out segmentation_outputs/05_multi_select_deblur.png
 ```
 
 ### All CLI Arguments
 | Argument | Default | Description |
 | :--- | :--- | :--- |
 | `image` | `images/000144_19.png` | Path to input image (positional, optional). |
-| `--action` | `deblur` | Operation to apply: `deblur` (sharpen clicked object), `blur` (blur clicked object), or `bg-blur` (blur everything outside detected objects). |
+| `--action` | `deblur` | Operation to apply: `deblur` (sharpen selected object(s)), `blur` (blur selected object(s)), or `bg-blur` (blur everything outside detected/selected objects). |
 | `--model` | `nafnet` | Deblur model used when `--action deblur`: `dgan` (DeblurGANv2), `nafnet` (NAFNet), or `restormer` (Restormer). |
-| `--click X Y` | *(interactive)* | Pixel coordinates `(x, y)` to select an object without opening the click window. |
+| `--multi` | `False` | Interactive multi-select mode: left-click as many objects as you want, then press **Enter** to process all of them. |
+| `--click X Y` | *(interactive)* | Pixel coordinates `(x, y)` to select an object without opening the click window. Can be repeated (e.g. `--click 150 600 --click 280 600`). |
 | `--padding` | `16` | Context margin (in pixels) added around the object's bounding box before running inference (useful for ablation tests: `0`, `16`, `32`). |
 | `--feather` | `0` | Gaussian feathering radius (in pixels) at the mask boundary (`0` = hard mask, e.g. `6`–`8` = smooth transition). |
 | `--ksize` | `31` | Gaussian blur kernel size for `--action blur` and `--action bg-blur`. |

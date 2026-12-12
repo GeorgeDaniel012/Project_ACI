@@ -31,8 +31,24 @@ def deblur_segment(image: np.ndarray, segment: Segment, adapter, padding: int = 
     return apply_to_region(image, segment.mask, adapter.deblur, padding, feather)
 
 
+def deblur_segments(image: np.ndarray, segments: List[Segment], adapter, padding: int = 16, feather: int = 0):
+    """Deblurs each selected segment on its own tight ROI."""
+    out = image.copy()
+    for seg in segments:
+        out = deblur_segment(out, seg, adapter, padding=padding, feather=feather)
+    return out
+
+
 def blur_segment(image: np.ndarray, segment: Segment, ksize: int = 31, padding: int = 16, feather: int = 0):
     return apply_to_region(image, segment.mask, lambda c: gaussian_blur(c, ksize=ksize), padding, feather)
+
+
+def blur_segments(image: np.ndarray, segments: List[Segment], ksize: int = 31, padding: int = 16, feather: int = 0):
+    """Blurs each selected segment on its own tight ROI."""
+    out = image.copy()
+    for seg in segments:
+        out = blur_segment(out, seg, ksize=ksize, padding=padding, feather=feather)
+    return out
 
 
 def blur_background(image: np.ndarray, segments: List[Segment], ksize: int = 31, feather: int = 0):

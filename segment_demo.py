@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from segmenter import YoloSegmenter, pick_at
-from selective import blur_background, blur_segment, deblur_segment, get_adapter
+from selective import blur_background, blur_segments, deblur_segments, get_adapter
 
 
 def overlay(image, segments):
@@ -38,7 +38,10 @@ def main():
     p.add_argument("image", nargs="?", default="images/000144_19.png")
     p.add_argument("--action", choices=["deblur", "blur", "bg-blur"], default="deblur")
     p.add_argument("--model", choices=["dgan", "nafnet", "restormer"], default="nafnet")
-    p.add_argument("--click", nargs=2, type=int, metavar=("X", "Y"), help="skip the interactive click")
+    p.add_argument("--click", nargs=2, type=int, action="append", metavar=("X", "Y"),
+                   help="skip interactive click; repeat to select multiple objects")
+    p.add_argument("--multi", action="store_true",
+                   help="interactive multi-select: left-click objects, then press Enter")
     p.add_argument("--padding", type=int, default=16, help="context pixels around the object ROI")
     p.add_argument("--feather", type=int, default=0, help="blend radius at the mask border (0 = hard)")
     p.add_argument("--ksize", type=int, default=31, help="gaussian kernel for blur actions")
@@ -63,40 +66,55 @@ def main():
         print("No objects found.")
         return
 
-    target = None
-    if args.action != "bg-blur":
+    targets = []
+    need_selection = args.action != "bg-blur" or args.multi or bool(args.click)
+    if need_selection:
         if args.click:
-            x, y = args.click
+            pts = args.click
         else:
             fig, ax = plt.subplots(figsize=(10, 6))
             ax.imshow(overlay(image, segments))
             draw_labels(ax, segments)
-            ax.set_title("Click an object")
-            pts = plt.ginput(1, timeout=0)
+            if args.multi:
+                ax.set_title("Left-click objects to select, then press Enter")
+                pts = plt.ginput(n=-1, timeout=0)
+            else:
+                ax.set_title("Click an object")
+                pts = plt.ginput(1, timeout=0)
             plt.close(fig)
             if not pts:
                 return
-            x, y = int(pts[0][0]), int(pts[0][1])
-        target = pick_at(segments, x, y)
-        if target is None:
-            print(f"No object at ({x}, {y}).")
+
+        seen_ids = set()
+        for px, py in pts:
+            x, y = int(px), int(py)
+            seg = pick_at(segments, x, y)
+            if seg is None:
+                print(f"No object at ({x}, {y}).")
+            elif seg.id not in seen_ids:
+                seen_ids.add(seg.id)
+                targets.append(seg)
+
+        if not targets:
+            print("No objects selected.")
             return
-        print(f"Selected #{target.id} {target.label}")
+        print("Selected:", ", ".join(f"#{s.id} {s.label}" for s in targets))
 
     t0 = time.perf_counter()
     if args.action == "bg-blur":
-        result = blur_background(image, segments, ksize=args.ksize, feather=args.feather)
+        keep = targets if targets else segments
+        result = blur_background(image, keep, ksize=args.ksize, feather=args.feather)
     elif args.action == "blur":
-        result = blur_segment(image, target, ksize=args.ksize, padding=args.padding, feather=args.feather)
+        result = blur_segments(image, targets, ksize=args.ksize, padding=args.padding, feather=args.feather)
     else:
         adapter = get_adapter(args.model)
         t0 = time.perf_counter()
-        result = deblur_segment(image, target, adapter, padding=args.padding, feather=args.feather)
+        result = deblur_segments(image, targets, adapter, padding=args.padding, feather=args.feather)
     print(f"{args.action} done in {(time.perf_counter() - t0) * 1000:.0f} ms")
 
     fig, axes = plt.subplots(1, 3, figsize=(18, 5))
     axes[0].imshow(image); axes[0].set_title("Original")
-    axes[1].imshow(overlay(image, [target] if target else segments)); axes[1].set_title("Selection")
+    axes[1].imshow(overlay(image, targets if targets else segments)); axes[1].set_title("Selection")
     axes[2].imshow(result); axes[2].set_title(f"Result ({args.action})")
     for a in axes:
         a.axis("off")
