@@ -32,7 +32,7 @@ def download_gdrive(gdown, file_id: str, dest: Path):
     tmp = dest.with_suffix(dest.suffix + ".part")
     result = gdown.download(f"https://drive.google.com/uc?id={file_id}", str(tmp), quiet=False)
     if result is None or not tmp.exists():
-        raise RuntimeError("gdown nu a putut descarca fisierul (limita de descarcari sau link privat?)")
+        raise RuntimeError("gdown could not download file (download limit or private link?)")
     tmp.replace(dest)
 
 def main():
@@ -58,7 +58,7 @@ def main():
     gdrive_files = [
         ("deblurganv2", "", "fpn_inception.h5", "1UXcsRVW-6KF23_TNzxw-xC0SzaMfXOaR"),
         ("nafnet", "experiments/pretrained_models", "NAFNet-GoPro-width64.pth", "1S0PVRbyTakYY9a82kujgZLbMihfNBLfC"),
-        ("Restormer", "Motion_Deblurring/pretrained_models", "motion_deblurring.pth", "1pwcOhDS5Erzk8yfAbu7pXTud606SB4-L"),
+        ("Restormer", "Motion_Deblurring/pretrained_models", "motion_deblurring.pth", "1sjWskkRE1l7PW1GLdZphDu-SA5v9n9fA"),
     ]
 
     for i, (root, sub, name, file_id) in enumerate(gdrive_files, start=2):
@@ -71,11 +71,11 @@ def main():
         print(f"[{i}/4] {name} -> {target_dir}")
 
         if not root_dir.is_dir():
-            print(f"  EROARE: folderul '{root}' nu exista in {SCRIPT_DIR}")
+            print(f"  ERROR: folder '{root}' does not exist in {SCRIPT_DIR}")
             failed.append(name)
             continue
         if dest.exists():
-            print("Sarim peste, fisierul exista deja.")
+            print("Skipping, file already exists...")
             ok.append(name)
             continue
 
@@ -87,11 +87,11 @@ def main():
             print(f"  EROARE: {e}")
             failed.append(name)
 
-    print("=== Gata ===")
+    print("=== Done ===")
     for n in ok:
         print(f"  OK     {n}")
     for n in failed:
-        print(f"  ESUAT  {n}")
+        print(f"  FAILED  {n}")
     sys.exit(1 if failed else 0)
 
 if __name__ == "__main__":

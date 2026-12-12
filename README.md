@@ -8,6 +8,14 @@ git clone https://github.com/megvii-research/nafnet
 git clone https://github.com/swz30/Restormer
 ```
 
+## Automatic setup
+
+If you want to setup the rest of the project manually skip this section.
+
+Run the prerequisite setup script with `python .\prereq.py`.
+
+## Manual setup
+
 Once the repositories have been cloned, we need to download the corresponding pretrained models.
 
 ### DeblurGANv2 Setup
@@ -17,7 +25,7 @@ Download `fpn_inception.h5` from [this link](https://drive.google.com/uc?id=1UXc
 Download `NAFNet-GoPro-width64.pth` from [here](https://drive.google.com/file/d/1S0PVRbyTakYY9a82kujgZLbMihfNBLfC), and place it inside `nafnet/experiments/pretrained_models/`.
 
 ### Restormer Setup
-Get `motion_deblurring.pth` from [this link](https://drive.google.com/file/d/1pwcOhDS5Erzk8yfAbu7pXTud606SB4-L), and put it in `Restormer/Motion_Deblurring/pretrained_models/`.
+Download the model from [this Google Drive link](https://drive.google.com/file/d/1sjWskkRE1l7PW1GLdZphDu-SA5v9n9fA/), and put it in `Restormer/Motion_Deblurring/pretrained_models/`.
 
 # Milestone 1 — Project Proposal & Documentation
 Problem definition, objectives, proposed architecture, and visual examples:

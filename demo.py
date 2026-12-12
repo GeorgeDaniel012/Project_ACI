@@ -51,10 +51,16 @@ if blur:
     oimage = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
     if blur == "gaussian":
-        image = gaussian_blur(image, ksize = ks)
-    else:
-        image = motion_blur(image, length = length, angle = ang)
+        if len(sys.argv) >=4:
+            image = gaussian_blur(image, ksize = ks)
+        else:
+            image = gaussian_blur(image)
 
+    else:
+        if len(sys.argv) >=4:
+            image = motion_blur(image, length = length, angle = ang)
+        else:
+            image = motion_blur(image)
         
 # OpenCV reads BGR, the models expect RGB
 image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
