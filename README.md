@@ -58,6 +58,11 @@ Automatically segments an image into objects using **YOLOv8-seg** (`ultralytics`
 
 When run without `--click`, a window opens showing all detected objects colored with semi-transparent masks and numbered labels (`#0 bus`, `#1 person`, etc.). **Click on any object** to process only that region; a second window then displays **Original | Selection | Result**.
 
+### Command Template
+```powershell
+python .\segment_demo.py [image_path] [--action deblur | blur | bg-blur] [--model dgan | nafnet | restormer] [--multi] [--click X Y] [--padding 16] [--feather 0] [--ksize 31] [--conf 0.25] [--weights yolov8n-seg.pt] [--out output_path] [--no-show]
+```
+
 ### Common Commands
 ```powershell
 # 1. Interactive Selective Deblur (click the object you want to sharpen)
