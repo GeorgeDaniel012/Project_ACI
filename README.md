@@ -31,18 +31,90 @@ Note that the `-g | -m` represents the type of blur used and is an optional argu
 
 Note that the `alteration_param` is optional. It represents either the number of kernels used or the angle of motion. `length` is the argument used for the motion length.
 
-# Selective blur / deblur (Milestone 3)
-Segments the image into objects (YOLOv8-seg) and applies blur or deblur only on the selected region:
-```
-python .\segment_demo.py [image_path] [--action deblur|blur|bg-blur] [--model dgan|nafnet|restormer]
-                         [--click X Y] [--padding 16] [--feather 0] [--ksize 31] [--out result.png]
-```
-- Without `--click`, a window opens and you click the object you want to process.
-- `bg-blur` keeps all detected objects sharp and blurs the background (bokeh).
-- `--padding` is the context (px) added around the object before running the model; `--feather` blends the mask border.
-- The YOLO weights (`yolov8n-seg.pt`) are downloaded automatically into `weights/` on first use.
+# Selective Blur / Deblur & Object Segmentation (Milestone 3)
 
-Modules: `segmenter.py` (segmentation, `Segment`, `pick_at`), `roi.py` (crop / paste / feathered alpha), `selective.py` (apply blur or deblur on a region, lazy model loading).
+Automatically segments an image into objects using **YOLOv8-seg** (`ultralytics`) and applies **deblur** or **blur** selectively only on the chosen object (ROI) or on the background (bokeh), leaving the rest of the image untouched.
+
+> **Setup note:** Make sure dependencies are up to date (`pip install -r requirements.txt`, which includes `ultralytics`). The YOLOv8 segmentation weights (`yolov8n-seg.pt`) are downloaded automatically into `weights/` on the first run.
+
+---
+
+## 1. Quick Start — Interactive Demo (`segment_demo.py`)
+
+When run without `--click`, a window opens showing all detected objects colored with semi-transparent masks and numbered labels (`#0 bus`, `#1 person`, etc.). **Click on any object** to process only that region; a second window then displays **Original | Selection | Result**.
+
+### Common Commands
+```powershell
+# 1. Interactive Selective Deblur (click the object you want to sharpen)
+python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --feather 6
+
+# 2. Interactive Selective Blur (click the object you want to blur)
+python .\segment_demo.py images/bus.jpg --action blur --ksize 41 --feather 8
+
+# 3. Automatic Background Blur / Bokeh (keeps all detected objects sharp, blurs background)
+python .\segment_demo.py images/bus.jpg --action bg-blur --ksize 41 --feather 8
+
+# 4. Choose a different deblur model (dgan = fastest, nafnet = balanced, restormer = highest quality)
+python .\segment_demo.py images/bus_motion_blur.png --action deblur --model dgan --feather 6
+python .\segment_demo.py images/bus_motion_blur.png --action deblur --model restormer --feather 6
+
+# 5. Headless / Scripted run (skip GUI click and save output directly to file)
+python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --click 150 600 --padding 16 --feather 6 --no-show --out segmentation_outputs/custom_result.png
+```
+
+### All CLI Arguments
+| Argument | Default | Description |
+| :--- | :--- | :--- |
+| `image` | `images/000144_19.png` | Path to input image (positional, optional). |
+| `--action` | `deblur` | Operation to apply: `deblur` (sharpen clicked object), `blur` (blur clicked object), or `bg-blur` (blur everything outside detected objects). |
+| `--model` | `nafnet` | Deblur model used when `--action deblur`: `dgan` (DeblurGANv2), `nafnet` (NAFNet), or `restormer` (Restormer). |
+| `--click X Y` | *(interactive)* | Pixel coordinates `(x, y)` to select an object without opening the click window. |
+| `--padding` | `16` | Context margin (in pixels) added around the object's bounding box before running inference (useful for ablation tests: `0`, `16`, `32`). |
+| `--feather` | `0` | Gaussian feathering radius (in pixels) at the mask boundary (`0` = hard mask, e.g. `6`–`8` = smooth transition). |
+| `--ksize` | `31` | Gaussian blur kernel size for `--action blur` and `--action bg-blur`. |
+| `--conf` | `0.25` | Minimum YOLO confidence threshold (`0.0`–`1.0`). |
+| `--weights` | `yolov8n-seg.pt` | YOLO segmentation weights file (auto-downloaded to `weights/` if missing; e.g. `yolov8s-seg.pt` for higher accuracy). |
+| `--out` | *(none)* | Save the 3-panel comparison figure (`Original | Selection | Result`) to this path. |
+| `--no-show` | `False` | Do not open the Matplotlib result window (useful for batch runs). |
+
+Example outputs generated on `images/bus.jpg` and `images/bus_motion_blur.png` are stored in `segmentation_outputs/`.
+
+---
+
+## 2. Architecture & Python API (for GUI, Blending & Evaluation)
+
+The pipeline is split into three decoupled modules so the GUI, mask-blending (feathering), and evaluation scripts can plug in directly:
+
+- **`segmenter.py`** — Runs YOLOv8-seg (`YoloSegmenter`) and returns a list of `Segment` objects (`id`, `mask` `(H, W) bool`, `bbox` `(x1, y1, x2, y2)`, `score`, `label`, `area`). Also provides `pick_at(segments, x, y)`, `union_mask(segments, shape)`, and `background_mask(segments, shape)`.
+- **`roi.py`** — ROI cropping and pasting helpers: `crop_roi(image, mask, padding)`, `hard_alpha(mask, box)`, `feather_alpha(mask, box, radius)`, and `paste_roi(base, processed, box, alpha)`.
+- **`selective.py`** — Connects segmentation to blur/deblur models with lazy model loading (`get_adapter("dgan" | "nafnet" | "restormer")`), plus `deblur_segment`, `blur_segment`, `blur_background`, and the generic `apply_to_region(image, mask, fn, padding, feather)`.
+
+### Minimal Integration Example
+```python
+import cv2
+from segmenter import YoloSegmenter, pick_at
+from selective import deblur_segment, blur_segment, blur_background, get_adapter
+
+image_rgb = cv2.cvtColor(cv2.imread("images/bus_motion_blur.png"), cv2.COLOR_BGR2RGB)
+
+# 1. Segment image once (returns List[Segment] sorted by area)
+segmenter = YoloSegmenter()
+segments = segmenter.segment(image_rgb)
+
+# 2. Pick object at a click position (x, y)
+target = pick_at(segments, x=150, y=600)
+
+# 3. Apply selective deblur (loads model lazily once and caches it)
+if target is not None:
+    adapter = get_adapter("nafnet")  # "dgan" | "nafnet" | "restormer"
+    deblurred = deblur_segment(image_rgb, target, adapter, padding=16, feather=6)
+
+# Or blur a single object / blur the background (bokeh)
+blurred_obj = blur_segment(image_rgb, target, ksize=41, padding=16, feather=8)
+bokeh = blur_background(image_rgb, segments, ksize=41, feather=8)
+```
+
+---
 
 # Disclaimers
 The models recommended for use have been pretrained on the GoPro dataset. However, they can be replaced by other models.
