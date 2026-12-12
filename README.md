@@ -19,19 +19,34 @@ Download `NAFNet-GoPro-width64.pth` from [here](https://drive.google.com/file/d/
 ### Restormer Setup
 Get `motion_deblurring.pth` from [this link](https://drive.google.com/file/d/1pwcOhDS5Erzk8yfAbu7pXTud606SB4-L), and put it in `Restormer/Motion_Deblurring/pretrained_models/`.
 
-# Run instructions (Milestone 1)
+# Milestone 1 — Project Proposal & Documentation
+Problem definition, objectives, proposed architecture, and visual examples:
+- [ACI - Milestone 1.pdf](docs/ACI%20-%20Milestone%201.pdf)
+- [ACI - Milestone 1.docx](docs/ACI%20-%20Milestone%201.docx)
+
+# Milestone 2 — Models Demo, Synthetic Blur & Benchmarking
+Presentation and baseline evaluation report:
+- [ACI - Milestone 2.pptx](docs/ACI%20-%20Milestone%202.pptx)
+- [Benchmark Report (GoPro Test Set)](benchmark_outputs/BENCHMARK_REPORT.md)
+
+### Run instructions (`demo.py`)
 Run the `demo.py` script in the CLI, like so:
-```
+```powershell
 python .\demo.py [image_path] [-g | -m] [alteration_param] [length]
 ```
 
 Note that the `image_path` argument is optional. If it's not provided, the application will use a default image instead.
 
-Note that the `-g | -m` represents the type of blur used and is an optional argument.
+Note that the `-g | -m` represents the type of blur used and is an optional argument (`-g` for Gaussian blur, `-m` for motion blur).
 
-Note that the `alteration_param` is optional. It represents either the number of kernels used or the angle of motion. `length` is the argument used for the motion length.
+Note that the `alteration_param` is optional. It represents either the kernel size (Gaussian) or the angle of motion (Motion). `length` is the argument used for the motion length.
 
-# Selective Blur / Deblur & Object Segmentation (Milestone 3)
+### Run benchmark (`benchmark.py`)
+```powershell
+python .\benchmark.py --step 20
+```
+
+# Milestone 3 — Selective Blur / Deblur & Object Segmentation
 
 Automatically segments an image into objects using **YOLOv8-seg** (`ultralytics`) and applies **deblur** or **blur** selectively only on the chosen object (ROI) or on the background (bokeh), leaving the rest of the image untouched.
 
