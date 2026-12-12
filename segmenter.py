@@ -92,10 +92,19 @@ class YoloSegmenter:
         return segments
 
 
-def pick_at(segments: List[Segment], x: int, y: int) -> Optional[Segment]:
-    """Segment under the point (x, y). On overlaps the smallest one wins (the top-most object)."""
+def pick_at(segments: List[Segment], x: int, y: int, score_ratio: float = 0.5) -> Optional[Segment]:
+    """Segment under the point (x, y).
+
+    On overlaps the smallest one wins (the top-most object), but only among the confident hits:
+    candidates scoring below `score_ratio` * best score are ignored, so a sloppy low-confidence
+    mask cannot override a clear detection.
+    """
     hits = [s for s in segments if s.contains(x, y)]
-    return min(hits, key=lambda s: s.area) if hits else None
+    if not hits:
+        return None
+    best = max(s.score for s in hits)
+    confident = [s for s in hits if s.score >= score_ratio * best]
+    return min(confident, key=lambda s: s.area)
 
 
 def union_mask(segments: List[Segment], shape: Tuple[int, int]) -> np.ndarray:
