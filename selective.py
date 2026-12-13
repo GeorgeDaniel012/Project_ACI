@@ -39,15 +39,26 @@ def deblur_segments(image: np.ndarray, segments: List[Segment], adapter, padding
     return out
 
 
-def blur_segment(image: np.ndarray, segment: Segment, ksize: int = 31, padding: int = 16, feather: int = 0):
+def gaussian_blur_segment(image: np.ndarray, segment: Segment, ksize: int = 31, padding: int = 16, feather: int = 0):
     return apply_to_region(image, segment.mask, lambda c: gaussian_blur(c, ksize=ksize), padding, feather)
 
 
-def blur_segments(image: np.ndarray, segments: List[Segment], ksize: int = 31, padding: int = 16, feather: int = 0):
-    """Blurs each selected segment on its own tight ROI."""
+def motion_blur_segment(image: np.ndarray, segment: Segment, length: int = 25, angle: int = 0, padding: int = 16, feather: int = 0):
+    return apply_to_region(image, segment.mask, lambda c: motion_blur(c, length=length, angle=angle), padding, feather)
+
+
+def gaussian_blur_segments(image: np.ndarray, segments: List[Segment], ksize: int = 31, padding: int = 16, feather: int = 0):
+    """Gaussian blurs each selected segment on its own tight ROI."""
     out = image.copy()
     for seg in segments:
-        out = blur_segment(out, seg, ksize=ksize, padding=padding, feather=feather)
+        out = gaussian_blur_segment(out, seg, ksize=ksize, padding=padding, feather=feather)
+    return out
+
+
+def motion_blur_segments(image: np.ndarray, segments: List[Segment], length: int = 25, angle: int = 0, padding: int = 16, feather: int = 0):
+    out = image.copy()
+    for seg in segments:
+        out = motion_blur_segment(out, seg, length=length, angle=angle, padding=padding, feather=feather)
     return out
 
 

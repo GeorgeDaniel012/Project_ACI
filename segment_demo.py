@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from segmenter import YoloSegmenter, pick_at
-from selective import blur_background, blur_segments, deblur_segments, get_adapter
+from selective import blur_background, gaussian_blur_segments, motion_blur_segments, deblur_segments, get_adapter
 
 
 def overlay(image, segments):
@@ -36,7 +36,7 @@ def draw_labels(ax, segments):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("image", nargs="?", default="images/000144_19.png")
-    p.add_argument("--action", choices=["deblur", "blur", "bg-blur"], default="deblur")
+    p.add_argument("--action", choices=["deblur", "motion-blur", "gaussian-blur", "bg-blur"], default="deblur")
     p.add_argument("--model", choices=["dgan", "nafnet", "restormer"], default="nafnet")
     p.add_argument("--click", nargs=2, type=int, action="append", metavar=("X", "Y"),
                    help="skip interactive click; repeat to select multiple objects")
@@ -45,6 +45,8 @@ def main():
     p.add_argument("--padding", type=int, default=16, help="context pixels around the object ROI")
     p.add_argument("--feather", type=int, default=0, help="blend radius at the mask border (0 = hard)")
     p.add_argument("--ksize", type=int, default=31, help="gaussian kernel for blur actions")
+    p.add_argument("--length", type=int, default=25, help="motion length for blur actions")
+    p.add_argument("--angle", type=int, default=25, help="angle for motion blur actions")
     p.add_argument("--conf", type=float, default=0.25)
     p.add_argument("--weights", default="yolov8n-seg.pt")
     p.add_argument("--no-show", action="store_true")
@@ -104,8 +106,10 @@ def main():
     if args.action == "bg-blur":
         keep = targets if targets else segments
         result = blur_background(image, keep, ksize=args.ksize, feather=args.feather)
-    elif args.action == "blur":
-        result = blur_segments(image, targets, ksize=args.ksize, padding=args.padding, feather=args.feather)
+    elif args.action == "gaussian-blur":
+        result = gaussian_blur_segments(image, targets, ksize=args.ksize, padding=args.padding, feather=args.feather)
+    elif args.action == "motion-blur":
+        result = motion_blur_segments(image, targets, length=args.length, angle=args.angle, padding=args.padding, feather=args.feather)
     else:
         adapter = get_adapter(args.model)
         t0 = time.perf_counter()
