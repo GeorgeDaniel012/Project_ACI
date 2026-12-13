@@ -68,7 +68,7 @@ When run without `--click`, a window opens showing all detected objects colored 
 
 ### Command Template
 ```powershell
-python .\segment_demo.py [image_path] [--action deblur | blur | bg-blur] [--model dgan | nafnet | restormer] [--multi] [--click X Y] [--padding 16] [--feather 0] [--ksize 31] [--conf 0.25] [--weights yolov8n-seg.pt] [--out output_path] [--no-show]
+python .\segment_demo.py [image_path] [--action deblur | gaussian-blur | motion-blur | bg-blur] [--model dgan | nafnet | restormer] [--multi] [--click X Y] [--padding 16] [--feather 0] [--ksize 31] [--conf 0.25] [--weights yolov8n-seg.pt] [--out output_path] [--no-show]
 ```
 
 ### Common Commands
@@ -77,11 +77,12 @@ python .\segment_demo.py [image_path] [--action deblur | blur | bg-blur] [--mode
 python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --feather 6
 
 # 2. Interactive Selective Blur (click the object you want to blur)
-python .\segment_demo.py images/bus.jpg --action blur --ksize 41 --feather 8
+python .\segment_demo.py images/bus.jpg --action gaussian-blur --ksize 41 --feather 8
+python .\segment_demo.py images/bus.jpg --action motion-blur --length 40 --angle 185 --feather 6
 
 # 3. Multi-object Selective Deblur / Blur (left-click multiple objects, then press Enter)
 python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafnet --multi --feather 6
-python .\segment_demo.py images/bus.jpg --action blur --multi --ksize 41 --feather 8
+python .\segment_demo.py images/bus.jpg --action gaussian-blur --multi --ksize 41 --feather 8
 
 # 4. Automatic Background Blur / Bokeh (keeps all detected objects sharp, or add --multi to pick which objects stay sharp)
 python .\segment_demo.py images/bus.jpg --action bg-blur --ksize 41 --feather 8
@@ -99,7 +100,7 @@ python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafn
 | Argument | Default | Description |
 | :--- | :--- | :--- |
 | `image` | `images/000144_19.png` | Path to input image (positional, optional). |
-| `--action` | `deblur` | Operation to apply: `deblur` (sharpen selected object(s)), `blur` (blur selected object(s)), or `bg-blur` (blur everything outside detected/selected objects). |
+| `--action` | `deblur` | Operation to apply: `deblur` (sharpen selected object(s)), `gaussian-blur` (gaussian blur selected object(s)), `motion-blur` (motion blur selected object(s)), or `bg-blur` (blur everything outside detected/selected objects). |
 | `--model` | `nafnet` | Deblur model used when `--action deblur`: `dgan` (DeblurGANv2), `nafnet` (NAFNet), or `restormer` (Restormer). |
 | `--multi` | `False` | Interactive multi-select mode: left-click as many objects as you want, then press **Enter** to process all of them. |
 | `--click X Y` | *(interactive)* | Pixel coordinates `(x, y)` to select an object without opening the click window. Can be repeated (e.g. `--click 150 600 --click 280 600`). |
@@ -121,7 +122,7 @@ The pipeline is split into three decoupled modules so the GUI, mask-blending (fe
 
 - **`segmenter.py`** — Runs YOLOv8-seg (`YoloSegmenter`) and returns a list of `Segment` objects (`id`, `mask` `(H, W) bool`, `bbox` `(x1, y1, x2, y2)`, `score`, `label`, `area`). Also provides `pick_at(segments, x, y)`, `union_mask(segments, shape)`, and `background_mask(segments, shape)`.
 - **`roi.py`** — ROI cropping and pasting helpers: `crop_roi(image, mask, padding)`, `hard_alpha(mask, box)`, `feather_alpha(mask, box, radius)`, and `paste_roi(base, processed, box, alpha)`.
-- **`selective.py`** — Connects segmentation to blur/deblur models with lazy model loading (`get_adapter("dgan" | "nafnet" | "restormer")`), plus `deblur_segment`, `blur_segment`, `blur_background`, and the generic `apply_to_region(image, mask, fn, padding, feather)`.
+- **`selective.py`** — Connects segmentation to blur/deblur models with lazy model loading (`get_adapter("dgan" | "nafnet" | "restormer")`), plus `deblur_segment`, `gaussian_blur_segment`, `motion_blur_segment`, `blur_background`, and the generic `apply_to_region(image, mask, fn, padding, feather)`.
 
 ### Minimal Integration Example
 ```python
@@ -144,7 +145,7 @@ if target is not None:
     deblurred = deblur_segment(image_rgb, target, adapter, padding=16, feather=6)
 
 # Or blur a single object / blur the background (bokeh)
-blurred_obj = blur_segment(image_rgb, target, ksize=41, padding=16, feather=8)
+blurred_obj = gaussian_blur_segment(image_rgb, target, ksize=41, padding=16, feather=8)
 bokeh = blur_background(image_rgb, segments, ksize=41, feather=8)
 ```
 
