@@ -1,0 +1,14 @@
+{
+  "split": "test",
+  "seed": 42,
+  "weights": "yolov8n-seg.pt",
+  "conf": 0.25,
+  "padding": 16,
+  "feather": 0,
+  "blur_folder": "blur",
+  "models": [
+    "DeblurGANv2",
+    "NAFNet",
+    "Restormer"
+  ]
+}
