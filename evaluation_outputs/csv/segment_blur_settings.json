@@ -1,0 +1,11 @@
+{
+  "split": "test",
+  "seed": 42,
+  "weights": "yolov8n-seg.pt",
+  "conf": 0.25,
+  "padding": 16,
+  "feather": 0,
+  "gaussian_ksize": 15,
+  "motion_length": 21,
+  "motion_angle": 20
+}
