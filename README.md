@@ -56,6 +56,11 @@ python .\benchmark.py --step 20
 
 # Milestone 3 — Selective Blur / Deblur & Object Segmentation
 
+Documentation and results:
+- [ACI - Milestone 3.pptx](docs/ACI%20-%20Milestone%203.pptx)
+- [Evaluation results: CSVs and charts](evaluation_outputs/) (`evaluation.py`, see section 4)
+- [Segmentation demo outputs](segmentation_outputs/)
+
 Automatically segments an image into objects using **YOLOv8-seg** (`ultralytics`) and applies **deblur** or **blur** selectively only on the chosen object (ROI) or on the background (bokeh), leaving the rest of the image untouched.
 
 > **Setup note:** Make sure dependencies are up to date (`pip install -r requirements.txt`, which includes `ultralytics`). The YOLOv8 segmentation weights (`yolov8n-seg.pt`) are downloaded automatically into `weights/` on the first run.
@@ -106,7 +111,9 @@ python .\segment_demo.py images/bus_motion_blur.png --action deblur --model nafn
 | `--click X Y` | *(interactive)* | Pixel coordinates `(x, y)` to select an object without opening the click window. Can be repeated (e.g. `--click 150 600 --click 280 600`). |
 | `--padding` | `16` | Context margin (in pixels) added around the object's bounding box before running inference (useful for ablation tests: `0`, `16`, `32`). |
 | `--feather` | `0` | Gaussian feathering radius (in pixels) at the mask boundary (`0` = hard mask, e.g. `6`–`8` = smooth transition). |
-| `--ksize` | `31` | Gaussian blur kernel size for `--action blur` and `--action bg-blur`. |
+| `--ksize` | `31` | Gaussian blur kernel size for `--action gaussian-blur` and `--action bg-blur`. |
+| `--length` | `25` | Motion blur length (in pixels) for `--action motion-blur`. |
+| `--angle` | `25` | Motion blur angle (in degrees) for `--action motion-blur`. |
 | `--conf` | `0.25` | Minimum YOLO confidence threshold (`0.0`–`1.0`). |
 | `--weights` | `yolov8n-seg.pt` | YOLO segmentation weights file (auto-downloaded to `weights/` if missing; e.g. `yolov8s-seg.pt` for higher accuracy). |
 | `--out` | *(none)* | Save the 3-panel comparison figure (`Original | Selection | Result`) to this path. |
@@ -122,13 +129,17 @@ The pipeline is split into three decoupled modules so the GUI, mask-blending (fe
 
 - **`segmenter.py`** — Runs YOLOv8-seg (`YoloSegmenter`) and returns a list of `Segment` objects (`id`, `mask` `(H, W) bool`, `bbox` `(x1, y1, x2, y2)`, `score`, `label`, `area`). Also provides `pick_at(segments, x, y)`, `union_mask(segments, shape)`, and `background_mask(segments, shape)`.
 - **`roi.py`** — ROI cropping and pasting helpers: `crop_roi(image, mask, padding)`, `hard_alpha(mask, box)`, `feather_alpha(mask, box, radius)`, and `paste_roi(base, processed, box, alpha)`.
-- **`selective.py`** — Connects segmentation to blur/deblur models with lazy model loading (`get_adapter("dgan" | "nafnet" | "restormer")`), plus `deblur_segment`, `gaussian_blur_segment`, `motion_blur_segment`, `blur_background`, and the generic `apply_to_region(image, mask, fn, padding, feather)`.
+- **`selective.py`** — Connects segmentation to blur/deblur models with lazy model loading (`get_adapter("dgan" | "nafnet" | "restormer")`), plus `deblur_segment(s)`, `gaussian_blur_segment(s)`, `motion_blur_segment(s)` (the plural versions take a list of segments), `blur_background`, and the generic `apply_to_region(image, mask, fn, padding, feather)`.
 
 ### Minimal Integration Example
 ```python
 import cv2
 from segmenter import YoloSegmenter, pick_at
-from selective import deblur_segment, blur_segment, blur_background, get_adapter
+from selective import (
+    deblur_segment, deblur_segments,
+    gaussian_blur_segment, motion_blur_segment,
+    blur_background, get_adapter,
+)
 
 image_rgb = cv2.cvtColor(cv2.imread("images/bus_motion_blur.png"), cv2.COLOR_BGR2RGB)
 
@@ -144,10 +155,63 @@ if target is not None:
     adapter = get_adapter("nafnet")  # "dgan" | "nafnet" | "restormer"
     deblurred = deblur_segment(image_rgb, target, adapter, padding=16, feather=6)
 
-# Or blur a single object / blur the background (bokeh)
+# Or blur a single object (gaussian / motion) / blur the background (bokeh)
 blurred_obj = gaussian_blur_segment(image_rgb, target, ksize=41, padding=16, feather=8)
+motion_obj = motion_blur_segment(image_rgb, target, length=40, angle=185, padding=16, feather=6)
 bokeh = blur_background(image_rgb, segments, ksize=41, feather=8)
+
+# Several objects at once
+all_deblurred = deblur_segments(image_rgb, segments, adapter, padding=16, feather=6)
 ```
+
+---
+
+## 3. Desktop Application (`frontend.py`)
+
+Tkinter GUI built on top of the same segmentation / ROI pipeline:
+```powershell
+python .\frontend.py
+```
+1. **Upload image** and then **Segment image** (YOLO runs once and the detected objects are drawn on the left canvas).
+2. **Click an object** on the left canvas to select it (tick **Multi-select** to select or deselect several objects).
+3. Pick the **Action** (`deblur`, `gaussian-blur`, `motion-blur`, `bg-blur`) and, for `deblur`, the **Model** (`dgan`, `nafnet`, `restormer`).
+4. Tune **Padding**, **Feather**, **Blur kernel** (gaussian), **Blur length** and **Blur angle** (motion) and press **Process**. The result appears on the right canvas.
+5. **Save result** exports the processed image.
+
+---
+
+## 4. Experimental Evaluation (`evaluation.py`)
+
+Compares `demo.py` (the model runs on the whole image) with `segment_demo.py` (the model runs only on the segmented objects) on GoPro, with three experiments: `deblur`, `segment-blur` and `background-blur`. The metrics (PSNR / SSIM) are computed only inside the processed region (object masks or background), and the time of `segment_demo.py` includes the YOLO segmentation.
+
+```powershell
+# defaults: GoPro test split, 100 random valid images per experiment, seed 42
+python .\evaluation.py --dataset-dir <path_to_gopro_dataset>
+
+# only some experiments / models
+python .\evaluation.py --dataset-dir <path_to_gopro_dataset> --experiments deblur --models nafnet restormer
+
+# rebuild summaries and charts from existing CSVs (no model is run)
+python .\evaluation.py --charts-only
+```
+
+> **Dataset path note:** Replace `<path_to_gopro_dataset>` with the local folder where you downloaded/extracted the GoPro dataset (e.g. `D:\GOPRO\GOPRO_3840FPS_AVG_3-21` or `C:\Users\<user>\Downloads\GOPRO_Large`). Both `benchmark.py` and `evaluation.py` accept `--dataset-dir`.
+
+Main options: `--dataset-dir`, `--split test|train`, `--experiments`, `--models`, `--num-images`, `--seed`, `--padding`, `--feather`, `--gaussian-ksize`, `--motion-length`, `--motion-angle`, `--weights`, `--conf`, `--csv-dir`, `--charts-dir`. The run is resumable: an interrupted run continues from the existing CSVs.
+
+Outputs (`evaluation_outputs/`):
+- `csv/<experiment>_raw.csv`, `_summary.csv`, `_skipped.csv` (images without detections, replaced by the next random image) and `_settings.json`
+- `charts/<experiment>_psnr_ssim.png` and `<experiment>_speed_vs_quality.png`
+
+Deblurring results (100 images, metrics inside the object masks):
+
+| Model | PSNR full image | PSNR segmented (ROI) | Time full image | Time segmented (incl. YOLO) | Speedup |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| DeblurGANv2 | 28.74 dB | 25.53 dB | 255 ms | 406 ms | 0.63x |
+| NAFNet | 33.40 dB | 31.50 dB | 1395 ms | 732 ms | 1.91x |
+| Restormer | 32.39 dB | 32.43 dB | 23457 ms | 2122 ms | 11.05x |
+
+The blurred input has 24.55 dB PSNR on the same images. Running the heavy models only on the objects is a big win for Restormer and NAFNet, while DeblurGANv2 is faster and better on the whole image. For the blur experiments, the segmented background blur reproduces the full-image blur on the background almost exactly (100 dB PSNR).
 
 ---
 
